@@ -324,7 +324,24 @@ class BlackBoxSystemTest extends TestCase
 
     public function test_finance_crud_balance_calculation_and_pdf_report(): void
     {
+        Storage::fake('public');
         $this->actingAs($this->admin);
+
+        // Form input pengeluaran tetap menampilkan field Jenis Transaksi, namun tanpa opsi Pemasukan (Debit)
+        $this->get('/admin/finances/create?jenis=pengeluaran')
+            ->assertStatus(200)
+            ->assertSee('Jenis Transaksi')
+            ->assertSee('Pengeluaran (Kredit)')
+            ->assertDontSee('Pemasukan (Debit)');
+
+        // Bukti transaksi wajib diunggah saat input transaksi baru
+        $this->post('/admin/finances', [
+            'tanggal_transaksi' => '2026-12-01',
+            'jenis_transaksi' => 'pemasukan',
+            'kategori' => 'Kas Organisasi',
+            'keterangan' => 'Tanpa Bukti',
+            'nominal' => 5000000,
+        ])->assertSessionHasErrors('bukti');
 
         // Pemasukan 5.000.000
         $this->post('/admin/finances', [
@@ -333,6 +350,7 @@ class BlackBoxSystemTest extends TestCase
             'kategori' => 'Kas Organisasi',
             'keterangan' => 'Dana Awal Desember',
             'nominal' => 5000000,
+            'bukti' => UploadedFile::fake()->create('bukti-masuk.pdf', 100, 'application/pdf'),
         ])->assertRedirect('/admin/finances');
 
         // Pengeluaran 1.250.000
@@ -342,6 +360,7 @@ class BlackBoxSystemTest extends TestCase
             'kategori' => 'Operasional Kesekretariatan',
             'keterangan' => 'Cetak Administrasi',
             'nominal' => 1250000,
+            'bukti' => UploadedFile::fake()->image('nota-pengeluaran.jpg'),
         ])->assertRedirect('/admin/finances');
 
         // Saldo = 5.000.000 - 1.250.000 = 3.750.000

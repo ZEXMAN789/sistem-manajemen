@@ -74,7 +74,7 @@ class FinanceController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $this->validateTransaction($request);
+        $validated = $this->validateTransaction($request, true);
 
         if ($request->hasFile('bukti')) {
             $validated['bukti_path'] = $request->file('bukti')->store('keuangan/bukti', 'public');
@@ -100,7 +100,7 @@ class FinanceController extends Controller
 
     public function update(Request $request, FinancialTransaction $finance): RedirectResponse
     {
-        $validated = $this->validateTransaction($request);
+        $validated = $this->validateTransaction($request, empty($finance->bukti_path));
 
         if ($request->hasFile('bukti')) {
             if ($finance->bukti_path) {
@@ -199,7 +199,7 @@ class FinanceController extends Controller
         );
     }
 
-    private function validateTransaction(Request $request): array
+    private function validateTransaction(Request $request, bool $requireBukti = true): array
     {
         return $request->validate([
             'tanggal_transaksi' => ['required', 'date'],
@@ -207,7 +207,11 @@ class FinanceController extends Controller
             'kategori' => ['required', 'string', 'max:100'],
             'keterangan' => ['required', 'string', 'max:255'],
             'nominal' => ['required', 'numeric', 'min:1'],
-            'bukti' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:3072'],
+            'bukti' => [$requireBukti ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:3072'],
+        ], [
+            'bukti.required' => 'Bukti transaksi wajib diunggah.',
+            'bukti.mimes' => 'Bukti transaksi harus berformat JPG, PNG, atau PDF.',
+            'bukti.max' => 'Ukuran maksimal bukti transaksi adalah 3 MB.',
         ]);
     }
 }
